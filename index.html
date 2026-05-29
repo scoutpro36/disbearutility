@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculate Distance & True Bearing between two Lat/Long Coordinates</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        :root {
+            --bg-color: #E2F0D9;
+            --border-color: #70AD47;
+            --text-color: #000000;
+            --blue-accent: #2F5597;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            line-height: 1.4;
+            color: var(--text-color);
+            margin: 20px;
+            background-color: #FFFFFF;
+        }
+
+        h1 {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        p {
+            margin: 5px 0;
+        }
+
+        .container {
+            max-width: 750px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .section-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .input-group {
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-group label {
+            width: 160px;
+            display: inline-block;
+        }
+
+        .info-icon {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            background-color: var(--blue-accent);
+            color: white;
+            text-align: center;
+            line-height: 14px;
+            font-size: 10px;
+            font-weight: bold;
+            border-radius: 2px;
+            margin-right: 8px;
+            cursor: help;
+        }
+
+        input[type="text"], select {
+            width: 320px;
+            padding: 2px 4px;
+            border: 1px solid #7F7F7F;
+            box-sizing: border-box;
+            font-size: 13px;
+        }
+
+        input[readonly] {
+            background-color: #FFFFFF;
+        }
+
+        .or-divider {
+            font-weight: bold;
+            margin: 6px 0 6px 40px;
+            font-style: italic;
+        }
+
+        .radio-container {
+            display: flex;
+            align-items: center;
+            width: 50%;
+        }
+
+        .radio-container input[type="radio"] {
+            margin-left: auto;
+            margin-right: 15px;
+        }
+
+        .divider {
+            border-top: 1px dashed #7F7F7F;
+            margin: 10px 0;
+            width: 100%;
+        }
+
+        .required-text {
+            color: red;
+            font-weight: bold;
+            margin-top: 15px;
+            display: inline-block;
+        }
+
+        .button-row {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            background-color: #002060;
+            color: white;
+            border: 1px solid #000000;
+            padding: 4px 20px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            min-width: 90px;
+        }
+
+        button:hover {
+            background-color: #1F4E79;
+        }
+
+        /* Results Panel styling match */
+        .results-panel {
+            display: none; /* Hidden until calculated */
+            max-width: 750px;
+            background-color: #FFF2CC;
+            border: 1px solid #F4B183;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .results-panel .section-title {
+            margin-bottom: 12px;
+        }
+
+        .results-panel label {
+            width: 140px;
+        }
+
+        .results-panel input[type="text"] {
+            width: 200px;
+        }
+
+        .results-panel select {
+            width: 140px;
+            margin-left: 8px;
+        }
+
+        #map {
+            width: 100%;
+            height: 480px;
+            margin-top: 15px;
+            border: 1px solid #7F7F7F;
+        }
+
+        /* Custom styling to emulate Google Satellite Map Layer Switcher layout */
+        .map-type-toggle {
+            position: absolute;
+            top: 10px;
+            left: 50px;
+            z-index: 1000;
+            background: white;
+            padding: 2px;
+            border-radius: 2px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+            display: flex;
+        }
+
+        .map-type-btn {
+            padding: 4px 8px;
+            font-size: 11px;
+            font-weight: bold;
+            background: white;
+            color: black;
+            border: none;
+            cursor: pointer;
+            min-width: auto;
+        }
+        
+        .map-type-btn.active {
+            background: #ebebeb;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Calculate Distance & True Bearing Utility</h1>
+    <p>- This utility allows you to calculate distance & bearing between two location points. 
+    <p>- Locations are entered as Decimal Degree Lat/Long coordinates.</p>
+    <p>- Lat/Long coordinates are displayed as waypoints on an Aerial Map.</p> 
+    <p>- Calculated distance can be converted into additional units.</p>
+
+    <div class="container">
+        <div class="section-title">Location A: Enter Latitude/Longitude Coordinates</div>
+        
+        <div class="input-group">
+            <span class="info-icon" title="Latitude Coordinate">?</span>
+            <label>Latitude Coordinate-Y</label>
+            <label>(Ex. 31.52396)</label>
+            <div class="radio-container">
+                <input type="text" id="latA" value="">
+                
+            </div>
+        </div>
+        <div class="input-group">
+            <span class="info-icon" title="Longitude Coordinate">?</span>
+            <label>Longitude Coordinate-X</label>
+            <label>(Ex. -90.7617)</label>
+            <input type="text" id="lonA" value="">
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-title">Location B: Enter Latitude/Longitude Coordinates</div>
+
+        <div class="input-group">
+            <span class="info-icon" title="Latitude Coordinate">?</span>
+            <label>Latitude Coordinate-Y</label>
+            <label>(Ex. 31.52505)</label>
+            <div class="radio-container">
+                <input type="text" id="latB" value="">
+               
+            </div>
+        </div>
+        <div class="input-group">
+            <span class="info-icon" title="Longitude Coordinate">?</span>
+            <label>Longitude Coordinate-X</label>
+            <label>(Ex. -90.76611)</label>
+            <input type="text" id="lonB" value="">
+        </div>
+
+        
+        <div class="button-row">
+            <button type="button" id="btnCalculate">Calculate</button>
+            <button type="button" id="btnClearAll">Clear all</button>
+            
+        </div>
+    </div>
+
+    <div class="results-panel" id="resultsPanel">
+        <div class="section-title">Calculated distance between two latitude/longitude coordinates:</div>
+        
+        <div class="input-group">
+            <label>Distance:</label>
+            <input type="text" id="resDistance" readonly>
+            <select id="unitSelector">
+                <option value="km" selected>kilometers [km]</option>
+				<option value="m">meters [m]</option>
+				<option value="mi">miles [mi]</option>
+				<option value="yd">yards [yd]</option>
+				<option value="ft">feet [ft]</option>
+                <option value="nmi">nautical miles [nmi]</option>
+            </select>
+            <span class="info-icon" style="margin-left: 5px;" title="Calculated distance">?</span>
+        </div>
+
+        <div class="input-group">
+            <label>True bearing location A:</label>
+            <input type="text" id="resBearingA" readonly>
+            <span style="margin-left: 5px; margin-right: 5px;">deg</span>
+            <span class="info-icon" title="Initial bearing from A to B">?</span>
+        </div>
+
+        <div class="input-group">
+            <label>True bearing location B:</label>
+            <input type="text" id="resBearingB" readonly>
+            <span style="margin-left: 5px; margin-right: 5px;">deg</span>
+            <span class="info-icon" title="Final bearing arriving at B">?</span>
+        </div>
+
+        <p style="margin-top:10px; font-weight: normal;">You can drag the markers to create new marker locations.</p>
+        
+        <div style="position: relative;">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Global state vars
+        let map = null;
+        let markerA = null;
+        let markerB = null;
+        let polyline = null;
+        let currentDistanceKm = 0;
+
+        // Tile layers mimicking Google Interface options
+        const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+        });
+
+        const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{y}/{x}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        });
+
+        // Setup Event Listeners
+        document.getElementById('btnCalculate').addEventListener('click', calculateDistance);
+        document.getElementById('btnClearAll').addEventListener('click', clearAllFields);
+        document.getElementById('unitSelector').addEventListener('change', updateDistanceDisplay);
+
+        // Auto-toggle corresponding Radio options based on targeted text interactions
+         ['latA', 'lonA'].forEach(id => {
+		            document.getElementById(id).addEventListener('focus', () => {document.querySelector('input[name="locA_type"][value="coords"]').checked = true;
+		            });
+        });
+        ['latB', 'lonB'].forEach(id => {
+            document.getElementById(id).addEventListener('focus', () => {
+                document.querySelector('input[name="locB_type"][value="coords"]').checked = true;
+            });
+        });
+
+        // Primary Haversine and Bearing Engine
+        function calculateDistance() {
+            let latA = parseFloat(document.getElementById('latA').value);
+            let lonA = parseFloat(document.getElementById('lonA').value);
+            let latB = parseFloat(document.getElementById('latB').value);
+            let lonB = parseFloat(document.getElementById('lonB').value);
+
+            // Simple validation check
+            if (isNaN(latA) || !isFinite(latA) || isNaN(lonA) || !isFinite(lonA) ||
+                isNaN(latB) || !isFinite(latB) || isNaN(lonB) || !isFinite(lonB)) {
+                alert("Please ensure valid numeric Coordinates are entered for Locations A and B.");
+                return;
+            }
+
+            // Math Constants
+            const R = 6371.0; // Earth's mean radius in km
+            const dLat = (latB - latA) * Math.PI / 180;
+            const dLon = (lonB - lonA) * Math.PI / 180;
+            
+            const rLatA = latA * Math.PI / 180;
+            const rLatB = latB * Math.PI / 180;
+
+            // Haversine Formula Equation
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(rLatA) * Math.cos(rLatB) * Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            currentDistanceKm = R * c;
+
+            // True Bearing Logic
+            const yA = Math.sin(dLon) * Math.cos(rLatB);
+            const xA = Math.cos(rLatA) * Math.sin(rLatB) -
+                       Math.sin(rLatA) * Math.cos(rLatB) * Math.cos(dLon);
+            let bearingA = Math.atan2(yA, xA) * 180 / Math.PI;
+            bearingA = (bearingA + 360) % 360;
+
+            // Final Bearing (Arriving at point B is equivalent to initial reverse direction back to A)
+            const yB = Math.sin(-dLon) * Math.cos(rLatA);
+            const xB = Math.cos(rLatB) * Math.sin(rLatA) -
+                       Math.sin(rLatB) * Math.cos(rLatA) * Math.cos(-dLon);
+            let bearingB = Math.atan2(yB, xB) * 180 / Math.PI;
+            bearingB = (bearingB + 180) % 360; 
+
+            // Render output values matching structural accuracy
+            document.getElementById('resBearingA').value = Math.round(bearingA);
+            document.getElementById('resBearingB').value = Math.round(bearingB);
+            
+            updateDistanceDisplay();
+            
+            // Reveal Map Interface Panel
+            document.getElementById('resultsPanel').style.display = 'block';
+            
+            // Render map configuration
+            renderMap([latA, lonA], [latB, lonB]);
+        }
+
+        // Calculation Unit Conversions
+		        function updateDistanceDisplay() {
+		            const unit = document.getElementById('unitSelector').value;
+		            let displayDistance = currentDistanceKm;
+		
+		            switch(unit) {
+		                case 'm':   displayDistance = currentDistanceKm * 1000; break;
+		                case 'mi':  displayDistance = currentDistanceKm * 0.621371192; break;
+		                case 'yd':  displayDistance = currentDistanceKm * 1093.6133; break;
+		                case 'ft':  displayDistance = currentDistanceKm * 3280.839895; break;
+		                case 'nmi': displayDistance = currentDistanceKm * 0.539956803; break;
+		                case 'km':
+                default:    displayDistance = currentDistanceKm; break;
+            }
+
+            document.getElementById('resDistance').value = displayDistance.toFixed(12);
+        }
+
+        // Map Component Renderer (Leaflet Engine instantiation)
+        function renderMap(posA, posB) {
+            if (!map) {
+                map = L.map('map', {
+                    layers: [satelliteLayer],
+                    doubleClickZoom: false // Disabled to prevent layout zoom collisions during custom double clicks
+                });
+
+
+                // Double Click Map interaction feature
+                map.on('dblclick', function(e) {
+                    // Update location B coordinate outputs instantly on execution point
+                    document.getElementById('latB').value = e.latlng.lat;
+                    document.getElementById('lonB').value = e.latlng.lng;
+                    document.querySelector('input[name="locB_type"][value="coords"]').checked = true;
+                    calculateDistance();
+                });
+            }
+
+            // Reposition or create Marker components
+            if (markerA) {
+                markerA.setLatLng(posA);
+            } else {
+                markerA = L.marker(posA, {draggable: true}).addTo(map).bindTooltip("A", {permanent: true, direction: 'top'});
+                markerA.on('dragend', function() {
+                    const newPos = markerA.getLatLng();
+                    document.getElementById('latA').value = newPos.lat;
+                    document.getElementById('lonA').value = newPos.lng;
+                    calculateDistance();
+                });
+            }
+
+            if (markerB) {
+                markerB.setLatLng(posB);
+            } else {
+                markerB = L.marker(posB, {draggable: true}).addTo(map).bindTooltip("B", {permanent: true, direction: 'top'});
+                markerB.on('dragend', function() {
+                    const newPos = markerB.getLatLng();
+                    document.getElementById('latB').value = newPos.lat;
+                    document.getElementById('lonB').value = newPos.lng;
+                    calculateDistance();
+                });
+            }
+
+            // Redraw line vectors linking points
+            if (polyline) {
+                polyline.setLatLngs([posA, posB]);
+            } else {
+                polyline = L.polyline([posA, posB], {color: 'red', weight: 2}).addTo(map);
+            }
+
+            // Readjust map viewport boundary scales smoothly
+            const bounds = L.latLngBounds([posA, posB]);
+            map.fitBounds(bounds, {padding: [40, 40]});
+        }
+
+        // Resets UI view fields
+        function clearAllFields() {
+            const fields = [
+                'latA', 'lonA',
+                'latB', 'lonB',
+                'resDistance', 'resBearingA', 'resBearingB'
+            ];
+            fields.forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            
+            document.querySelector('input[name="locA_type"][value="address"]').checked = true;
+            document.querySelector('input[name="locB_type"][value="address"]').checked = true;
+            document.getElementById('resultsPanel').style.display = 'none';
+            
+            if (map) {
+                map.remove();
+                map = null;
+                markerA = null;
+                markerB = null;
+                polyline = null;
+            }
+        }
+    </script>
+</body>
+</html>
